@@ -19,6 +19,8 @@
   let closeBtn = null;
   let contentEl = null;
   let lastTrigger = null;
+  let clearTimer = null;
+  const FADE_MS = 320; // matches the CSS transition duration
 
   function buildOverlay() {
     overlay = document.createElement('div');
@@ -51,8 +53,20 @@
     });
   }
 
+  // Stop any playback right away (audio shouldn't linger during the
+  // fade-out), but leave the element in place so it can fade.
+  function stopPlayback() {
+    if (!contentEl) return;
+    const video = contentEl.querySelector('video');
+    if (video) video.pause();
+    const iframe = contentEl.querySelector('iframe');
+    if (iframe) iframe.src = ''; // stops YouTube playback immediately
+  }
+
   function clearContent() {
     if (!contentEl) return;
+    clearTimeout(clearTimer);
+    clearTimer = null;
     const video = contentEl.querySelector('video');
     if (video) {
       video.pause();
@@ -60,10 +74,15 @@
       video.load();
     }
     const iframe = contentEl.querySelector('iframe');
-    if (iframe) {
-      iframe.src = ''; // stops YouTube playback immediately, not just hides it
-    }
+    if (iframe) iframe.src = '';
     contentEl.innerHTML = '';
+  }
+
+  // Reveal on the next painted frame so the CSS transition always runs
+  function reveal(media) {
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => media.classList.add('is-ready'));
+    });
   }
 
   function openLightbox(trigger) {
@@ -77,8 +96,9 @@
     let media;
     if (type === 'image') {
       media = document.createElement('img');
-      media.src = src;
+      media.decoding = 'async';
       media.alt = trigger.dataset.alt || '';
+      media.src = src;
     } else if (type === 'video') {
       media = document.createElement('video');
       media.src = src;
@@ -99,6 +119,14 @@
 
     contentEl.appendChild(media);
 
+    // Images: wait until fully decoded so they fade in whole instead of
+    // popping in / painting progressively. Video/iframe reveal at once.
+    if (type === 'image' && typeof media.decode === 'function') {
+      media.decode().then(() => reveal(media), () => reveal(media));
+    } else {
+      reveal(media);
+    }
+
     lastTrigger = trigger;
     overlay.classList.add('is-open');
     document.body.style.overflow = 'hidden';
@@ -109,7 +137,12 @@
     if (!overlay || !overlay.classList.contains('is-open')) return;
     overlay.classList.remove('is-open');
     document.body.style.overflow = '';
-    clearContent();
+    stopPlayback();
+    const media = contentEl.firstElementChild;
+    if (media) media.classList.remove('is-ready');
+    // remove the media only after the fade-out has finished
+    clearTimeout(clearTimer);
+    clearTimer = setTimeout(clearContent, FADE_MS);
     if (lastTrigger) {
       lastTrigger.focus({ preventScroll: true });
       lastTrigger = null;

@@ -44,6 +44,22 @@ html, body {
 
 .back-link:hover { color: var(--ink); }
 
+/* Graphic Design + Photography: the home link stays pinned to the
+   top-left of the viewport while scrolling. A small white pill sits
+   behind the text so artwork scrolling underneath never covers it;
+   top/left are offset by the padding so the text lands in exactly
+   the same spot as the regular .back-link. */
+.gd-page .back-link,
+.photo-page .back-link {
+  position: fixed;
+  top: 18px;
+  left: 16px;
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: var(--page-bg);
+  z-index: 50;
+}
+
 .project {
   display: flex;
   align-items: flex-start;
@@ -547,13 +563,55 @@ html, body {
   background: rgba(8, 8, 8, 0.94);
   opacity: 0;
   visibility: hidden;
-  transition: opacity 0.25s ease;
+  pointer-events: none;
+  /* visibility flips only after the fade-out finishes, so closing
+     fades smoothly instead of snapping away */
+  transition: opacity 0.3s cubic-bezier(0.22, 0.61, 0.36, 1),
+              visibility 0s linear 0.3s;
   padding: 6vh 5vw;
+  overscroll-behavior: contain;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .lightbox-overlay.is-open {
   opacity: 1;
   visibility: visible;
+  pointer-events: auto;
+  transition: opacity 0.3s cubic-bezier(0.22, 0.61, 0.36, 1),
+              visibility 0s linear 0s;
+}
+
+/* Media eases in (fade + slight scale) once it's decoded, and eases
+   back out on close. GPU-friendly properties only (opacity/transform). */
+.lightbox-content > img,
+.lightbox-content > video,
+.lightbox-content > iframe {
+  opacity: 0;
+  transform: scale(0.965);
+  transition: opacity 0.32s cubic-bezier(0.22, 0.61, 0.36, 1),
+              transform 0.32s cubic-bezier(0.22, 0.61, 0.36, 1);
+  will-change: opacity, transform;
+  backface-visibility: hidden;
+}
+
+.lightbox-content > .is-ready {
+  opacity: 1;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lightbox-overlay,
+  .lightbox-overlay.is-open,
+  .lightbox-content > img,
+  .lightbox-content > video,
+  .lightbox-content > iframe {
+    transition-duration: 0.01s;
+  }
+  .lightbox-content > img,
+  .lightbox-content > video,
+  .lightbox-content > iframe {
+    transform: none;
+  }
 }
 
 .lightbox-close {
@@ -728,29 +786,37 @@ html, body {
   margin-bottom: 0;
 }
 
+/* Phones: photos a bit larger, still on generous white margins */
+@media (max-width: 600px) {
+  .photo-feed img {
+    max-width: 76vw;
+  }
+}
+
 /* ============================================================
    GRAPHIC DESIGN — grid gallery with lightbox-on-click (reuses
    the shared [data-lightbox] / .lightbox-overlay system above).
-   All 36 pieces are sized to fit one viewport with zero page
-   scroll (same zero-scroll rule as Audio Works) — body.gd-page
-   locks the page to 100vh and the grid fills what's left after
-   the back-link's clearance. Cells are fixed, equal grid tracks
-   (guarantees the no-scroll fit regardless of image content);
-   object-fit: contain inside each cell keeps every piece's own
-   proportions intact — no cropping or stretching — letterboxed
-   on the same white as the page itself, so pieces land at
-   whatever size their own aspect ratio allows rather than all
-   being forced equal.
+   Desktop + tablet: all 34 pieces fit one viewport with zero page
+   scroll — body.gd-page locks the page to the viewport height and
+   the grid fills what's left after the back-link's clearance.
+   Cells are fixed, equal grid tracks sized to exactly hold 34
+   pieces (6x6 desktop, 4x9 tablet) so no empty rows waste space;
+   object-fit: contain keeps every piece's own proportions intact —
+   no cropping or stretching — letterboxed on the page's white.
+   Phones: the same grid, but with square cells so the works are
+   larger; the page scrolls beneath the pinned home link.
    ============================================================ */
 
 body.gd-page {
   height: 100vh;
+  height: 100dvh;
   overflow: hidden;
 }
 
 .gd-grid-section {
   box-sizing: border-box;
   height: 100vh;
+  height: 100dvh;
   max-width: 1800px;
   margin: 0 auto;
   padding: clamp(52px, 8vh, 72px) clamp(10px, 2vw, 28px) clamp(10px, 2vh, 24px);
@@ -760,15 +826,18 @@ body.gd-page {
 .gd-grid {
   flex: 1 1 auto;
   width: 100%;
+  min-height: 0;
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  grid-template-rows: repeat(7, 1fr);
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-rows: repeat(6, minmax(0, 1fr));
   gap: clamp(3px, 0.6vw, 8px);
 }
 
 .gd-grid-item {
   position: relative;
   overflow: hidden;
+  min-width: 0;
+  min-height: 0;
   background: var(--page-bg);
   display: flex;
   align-items: center;
@@ -781,25 +850,54 @@ body.gd-page {
   object-fit: contain;
   display: block;
   transition: transform 0.35s ease;
+  -webkit-tap-highlight-color: transparent;
 }
 
-.gd-grid-item:hover img {
-  transform: scale(1.04);
+/* Hover zoom only for real pointers — avoids "stuck" zoom on touch */
+@media (hover: hover) and (pointer: fine) {
+  .gd-grid-item:hover img {
+    transform: scale(1.04);
+  }
 }
 
 @media (max-width: 860px) {
   .gd-grid {
-    grid-template-columns: repeat(4, 1fr);
-    grid-template-rows: repeat(10, 1fr);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-rows: repeat(9, minmax(0, 1fr));
+  }
+}
+
+/* Phones (portrait, and landscape where the viewport is very short):
+   unlock scrolling and give each cell a square footprint so pieces
+   read larger. Top padding clears the pinned home link. */
+@media (max-width: 520px), (max-height: 520px) and (max-width: 1000px) {
+  body.gd-page {
+    height: auto;
+    overflow: visible;
+  }
+  .gd-grid-section {
+    height: auto;
+    padding: 58px 8px 16px;
+    display: block;
+  }
+  .gd-grid {
+    grid-template-rows: none;
+    grid-auto-rows: auto;
+    gap: 6px;
+  }
+  .gd-grid-item {
+    aspect-ratio: 1 / 1;
   }
 }
 
 @media (max-width: 520px) {
-  .gd-grid-section {
-    padding: clamp(44px, 7vh, 60px) 8px 8px;
-  }
   .gd-grid {
-    grid-template-columns: repeat(3, 1fr);
-    grid-template-rows: repeat(13, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-height: 520px) and (max-width: 1000px) and (min-width: 521px) {
+  .gd-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
   }
 }
