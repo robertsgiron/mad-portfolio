@@ -324,13 +324,16 @@ html, body {
   display: block;
 }
 
+/* Icon row spans exactly the photo + strip width: first icon flush
+   with their left edge, last icon flush with the right, even spacing
+   between — so the row reads as centered under the image. */
 .about-icons {
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: space-between;
   width: 100%;
   gap: clamp(10px, 1.6vw, 32px);
-  padding: clamp(6px, 1.2vh, 14px) 4px 0;
+  padding: clamp(6px, 1.2vh, 14px) 0 0;
 }
 
 .about-icons a {
@@ -347,11 +350,6 @@ html, body {
   height: clamp(16px, 2.4vh, 34px);
 }
 
-.about-arena {
-  font-weight: 800;
-  font-size: clamp(14px, 2vh, 28px);
-  letter-spacing: -1.5px;
-}
 
 .about-lower {
   margin-top: clamp(-12px, -1.2vh, -6px);
